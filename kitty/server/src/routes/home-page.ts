@@ -41,7 +41,8 @@ export const HOME_HTML = htmlPage(
   <p>Kitty works out of the box. If you hit rate limits on large repos, you can add your own GitHub token in Kitty's settings. It stays in your browser and is only sent to GitHub's API through Kitty's server.</p>
 
   <h2>Open source</h2>
-  <p>GitKitty is open source. Read the code, report a bug or pick up a good first issue on <a href="https://github.com/Krish6115/GitKitty" target="_blank" rel="noopener">github.com/Krish6115/GitKitty</a>. Stars help other developers find it.</p>
+  <p>Making your first open source contribution? Learn TypeScript by adding a command to the Git simulator, improve keyboard access in a quiz, or write a Git exercise. You can work locally without an API key.</p>
+  <p><a href="https://github.com/Krish6115/GitKitty/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22">Browse unassigned good first issues</a> · <a href="https://github.com/Krish6115/GitKitty/blob/main/CONTRIBUTING.md">Read the contributor guide</a></p>
 
   <footer>Kitty answers with Qwen 3.8 on Groq, and with GLM 5.3 Flash when Groq is at its limit. Git lessons draw on the Pro Git book (CC BY-NC-SA 3.0) and the official Git documentation. <a href="/privacy">Privacy policy</a></footer>`,
 );
