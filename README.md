@@ -8,6 +8,8 @@ Open a GitHub repo and Kitty shows you which files to read first and how they fi
 
 [Add a tour to your repository with GitHub Actions](#github-action)
 
+**New to open source?** [Choose a first contribution](CONTRIBUTING.md#choose-a-first-contribution) in Git, TypeScript, accessibility or documentation. No API key needed.
+
 [![Tour this repo with GitKitty](https://img.shields.io/badge/tour%20this%20repo-GitKitty-1f883d)](https://kitty-server.vercel.app/tour/Krish6115/GitKitty)
 [![GitKitty on GitHub Marketplace](https://img.shields.io/badge/GitHub%20Marketplace-GitKitty-6f42c1?logo=github)](https://github.com/marketplace/actions/gitkitty-repository-tour)
 [![Release](https://img.shields.io/github/v/release/Krish6115/GitKitty)](https://github.com/Krish6115/GitKitty/releases/latest)
@@ -95,7 +97,7 @@ git push
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Issues labelled [good first issue](https://github.com/Krish6115/GitKitty/labels/good%20first%20issue) are a good place to start.
+Browse [unassigned good first issues](https://github.com/Krish6115/GitKitty/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22) or [all tasks seeking help](https://github.com/Krish6115/GitKitty/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22help+wanted%22). The [contributor guide](CONTRIBUTING.md) maps each area to its source files and explains how to try a change locally.
 
 ## License
 
