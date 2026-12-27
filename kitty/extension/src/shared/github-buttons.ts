@@ -8,8 +8,8 @@ export interface ButtonHint {
   match: RegExp;
   title: string;
   what: string;
-  /** The Git commands this click is roughly equivalent to. */
-  git: string[];
+  /** Git commands and comments, or an empty list when Git has no equivalent. */
+  git: (`git ${string}` | `# ${string}`)[];
   risk: Risk;
   note?: string;
 }
@@ -45,6 +45,10 @@ export const BUTTON_HINTS: ButtonHint[] = [
   { id: 'revert-pr', match: /^revert$/i, title: 'Revert',
     what: 'Opens a new pull request that undoes this merged pull request, without rewriting history.',
     git: ['git switch -c revert-123 main', 'git revert -m 1 <merge-commit>', 'git push -u origin revert-123'], risk: 'safe' },
+  { id: 'create-branch', match: /^create (?:new )?branch$/i, title: 'Create branch',
+    what: 'Creates a branch on GitHub at the same commit as the branch you selected.',
+    git: ['git switch -c <branch>', 'git push -u origin <branch>'], risk: 'safe',
+    note: 'Start on the source branch and replace <branch> with the new name.' },
   { id: 'delete-branch', match: /^delete branch$/i, title: 'Delete branch',
     what: 'Deletes the branch on GitHub. Merged work is safe on the base branch, and GitHub shows a Restore branch button.',
     git: ['git push origin --delete <branch>', 'git branch -d <branch>        # your local copy is not deleted for you'], risk: 'safe' },
@@ -55,9 +59,27 @@ export const BUTTON_HINTS: ButtonHint[] = [
     what: 'Opens GitHub\'s editor to fix the conflicts between this branch and the base, then commits a merge.',
     git: ['git fetch origin', 'git merge origin/main', '# edit the files, remove the <<<<<<< ======= >>>>>>> markers', 'git add <files>', 'git commit', 'git push'], risk: 'safe',
     note: 'For anything more than a few lines, resolving locally is easier: you can run the tests before pushing.' },
-  { id: 'compare-pr', match: /^compare & pull request$|^create pull request$/i, title: 'Pull request',
-    what: 'Asks the maintainers to merge your branch. No Git command runs: it compares two branches on GitHub.',
-    git: ['git push -u origin <branch>     # the branch must be on GitHub first', 'gh pr create                    # the same from the GitHub CLI'], risk: 'safe' },
+  { id: 'compare-pr', match: /^compare & pull request$|^create pull request$/i, title: 'Create pull request',
+    what: 'Asks others to review your changes and merge them into another branch.',
+    git: [], risk: 'safe' },
+  { id: 'ready-for-review', match: /^ready for review$/i, title: 'Ready for review',
+    what: 'Marks this draft pull request as ready for feedback and requests reviews from any code owners.',
+    git: [], risk: 'safe' },
+  { id: 'convert-to-draft', match: /^convert to draft$/i, title: 'Convert to draft',
+    what: 'Marks this pull request as a work in progress. No one can merge it until you mark it ready for review again.',
+    git: [], risk: 'safe' },
+  { id: 'close-pr', match: /^close pull request$/i, title: 'Close pull request',
+    what: 'Closes this pull request without merging it. Your branch and commits stay intact.',
+    git: [], risk: 'safe' },
+  { id: 'reopen-pr', match: /^reopen pull request$/i, title: 'Reopen pull request',
+    what: 'Opens this pull request again so review can continue with the same comments and history.',
+    git: [], risk: 'safe' },
+  { id: 'rerun-jobs', match: /^re-run (?:all )?jobs$/i, title: 'Re-run jobs',
+    what: 'Lets you run jobs again on the same commit. Try this if a temporary outage interrupted the workflow.',
+    git: [], risk: 'safe' },
+  { id: 'rerun-failed-jobs', match: /^re-run failed jobs$/i, title: 'Re-run failed jobs',
+    what: 'Retries failed jobs and any jobs that depend on them. This saves time when only part of the workflow failed.',
+    git: [], risk: 'safe' },
   { id: 'fork', match: /^fork$/i, title: 'Fork',
     what: 'Makes your own copy of this repository on GitHub, so you can push branches and open pull requests.',
     git: ['git clone https://github.com/YOU/repo.git', 'git remote add upstream https://github.com/OWNER/repo.git'], risk: 'safe' },
@@ -70,7 +92,8 @@ export const BUTTON_HINTS: ButtonHint[] = [
 export const norm = (s: string): string => s.replace(/\(?\d[\d.,]*[km]?\)?/gi, ' ').replace(/\s+/g, ' ').trim();
 /** The hint for a button's text, if Kitty knows it. "Update branch" means Sync fork outside pull request pages. */
 export const hintFor = (text: string, href = ''): ButtonHint | undefined => {
-  const t = norm(text);
+  // The branch picker appends the new branch name, which can exceed the label length limit.
+  const t = norm(text).replace(/^(create branch):.*$/i, '$1');
   if (!t || t.length > 40) return undefined;
   if (/^update branch$/i.test(t) && !/\/pull\/\d+/.test(href)) return BUTTON_HINTS.find((h) => h.id === 'sync-fork');
   return BUTTON_HINTS.find((h) => h.match.test(t));
