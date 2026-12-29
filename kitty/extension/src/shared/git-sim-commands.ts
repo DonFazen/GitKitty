@@ -18,7 +18,8 @@ export const PRACTICE_HELP = [
   'git branch <name>   git branch -d <name>   git switch <name>   git switch -c <name>   git checkout <ref>',
   'git merge <branch>   git rebase <branch>   git cherry-pick <ref>   git revert <ref>',
   'git reset --soft|--mixed|--hard <ref>     refs: HEAD~1, HEAD@{2}, main, origin/main, c3',
-  'git stash   git stash pop   git push [--force | --force-with-lease]   git pull [--rebase]   git fetch',
+  'git stash [push | list | pop]   git push [origin [<branch>]] [--force | --force-with-lease]',
+  'git pull [--rebase]   git fetch',
 ].join('\n');
 
 const fail = (state: SimState, output: string): RunResult => ({ state, output, error: true });
@@ -99,13 +100,19 @@ function reset(s: SimState, mode: string, ref: string): RunResult {
   return { state: s, output: `HEAD is now at ${to}. The undone commits' changes are ${mode === '--soft' ? 'staged' : 'in your working tree'}.`, risk: undone ? 'rewrites_history' : 'safe' };
 }
 
-function push(s: SimState, flags: string[]): RunResult {
-  const b = headBranch(s);
-  const head = headId(s);
-  if (!b || !head) return fail(s, 'fatal: You are not currently on a branch.');
+function push(s: SimState, args: string[], flags: string[]): RunResult {
+  const [destination = 'origin', branch] = args;
+  if (destination !== 'origin') return fail(s, 'Practice mode only supports the remote origin.');
+  if (args.length > 2 || flags.some(f => !['-f', '--force', '--force-with-lease', '-u', '--set-upstream'].includes(f))) {
+    return fail(s, 'Practice mode supports one branch at a time. Try git push origin <branch>.');
+  }
+  const b = branch ?? headBranch(s);
+  if (b === null) return fail(s, 'fatal: You are not currently on a branch.');
+  const head = Object.hasOwn(s.branches, b) ? s.branches[b] : undefined;
+  if (!head) return fail(s, `error: src refspec ${b} does not match any local branch with commits.`);
   const remote = s.remote[b];
   const force = flags.includes('--force') || flags.includes('-f');
-  const lease = flags.some((f) => f.startsWith('--force-with-lease'));
+  const lease = flags.includes('--force-with-lease');
   if (!remote || isAncestor(s, remote, head)) {
     s.remote[b] = head;
     s.seen[b] = head;
@@ -217,6 +224,14 @@ export function run(prev: SimState, line: string): RunResult {
       return { state: s, output: `[${headBranch(s)} ${c}] ${s.commits[id]?.msg} (a copy of ${id} with a new id)`, risk: 'safe' };
     }
     case 'stash':
+      if (rest.length > 1 || (rest.length === 1 && !['list', 'push', 'pop'].includes(rest[0] ?? ''))) {
+        return fail(s, 'Practice mode supports git stash, git stash push, git stash list and git stash pop.');
+      }
+      if (args[0] === 'list') {
+        const output = s.stash.map((entry, i) =>
+          `stash@{${i}}: ${entry.staged} staged, ${entry.working} unstaged`).join('\n');
+        return { state: s, output: output || 'No stash entries found.', risk: 'safe' };
+      }
       if (args[0] === 'pop') {
         const top = s.stash.shift();
         if (!top) return fail(s, 'No stash entries found.');
@@ -238,7 +253,7 @@ export function run(prev: SimState, line: string): RunResult {
       return flags.includes('--rebase') ? rebase(s, `origin/${b}`) : merge(s, `origin/${b}`, 'pull');
     }
     case 'push':
-      return push(s, flags);
+      return push(s, args, flags);
     default:
       return fail(s, `Practice mode doesn't simulate "git ${cmd}" yet. Type "help" for the list.`);
   }
