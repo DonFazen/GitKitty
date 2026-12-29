@@ -95,9 +95,15 @@ function reset(s: SimState, mode: string, ref: string): RunResult {
     s.staged = 0;
     return { state: s, output: `HEAD is now at ${to} ${s.commits[to]?.msg}${lost ? `\n(${lost} uncommitted change(s) discarded for good)` : ''}${undone ? `\n${undone} commit(s) left behind: find them with git reflog` : ''}`, risk: 'can_lose_work' };
   }
-  if (mode === '--soft') s.staged += undone;
-  else s.working += undone;
-  return { state: s, output: `HEAD is now at ${to}. The undone commits' changes are ${mode === '--soft' ? 'staged' : 'in your working tree'}.`, risk: undone ? 'rewrites_history' : 'safe' };
+  const risk = undone ? 'rewrites_history' : 'safe';
+  if (mode === '--soft') {
+    s.staged += undone;
+    return { state: s, output: `HEAD is now at ${to}. The undone commits' changes are staged.`, risk };
+  }
+  const unstaged = s.staged;
+  s.working += undone + unstaged;
+  s.staged = 0;
+  return { state: s, output: `HEAD is now at ${to}.${undone ? " The undone commits' changes are in your working tree." : ''}${unstaged ? ` Unstaged ${unstaged} change(s): your edits are still in the working tree.` : ''}`, risk };
 }
 
 function push(s: SimState, args: string[], flags: string[]): RunResult {
