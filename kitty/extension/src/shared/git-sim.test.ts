@@ -49,6 +49,33 @@ describe('git simulator', () => {
     expect(play(emptyState(), 'edit', 'git commit -m x').output).toContain('git add');
   });
 
+  it('unstages existing edits on a mixed reset, without counting any of them twice', () => {
+    const base = play(scenarioById('undo-commit')!.setup(), 'edit', 'edit', 'git add .', 'edit').state;
+    expect(base).toMatchObject({ staged: 2, working: 1 });
+    for (const command of ['git reset', 'git reset HEAD', 'git reset --mixed']) {
+      const result = run(base, command);
+      expect(result.state, command).toMatchObject({ staged: 0, working: 3, branches: base.branches });
+      expect(result.output, command).toContain('Unstaged 2 change(s)');
+      expect(result.output, command).not.toContain('undone');
+      expect(run(result.state, command).state, command).toMatchObject({ staged: 0, working: 3 });
+    }
+    for (const command of ['git reset HEAD~1', 'git reset --mixed HEAD~1']) {
+      const result = run(base, command);
+      expect(result.state, command).toMatchObject({ staged: 0, working: 4, branches: { main: 'c2' } });
+      expect(run(result.state, 'git reset').state, command).toMatchObject({ staged: 0, working: 4 });
+    }
+    // The undone commit is staged by the soft reset, then unstaged by the mixed one.
+    expect(play(base, 'git reset --soft HEAD~1', 'git reset').state).toMatchObject({ staged: 0, working: 4 });
+  });
+
+  it('keeps staged edits staged on a soft reset and discards every edit on a hard one', () => {
+    const base = play(scenarioById('undo-commit')!.setup(), 'edit', 'edit', 'git add .', 'edit').state;
+    expect(run(base, 'git reset --soft').state).toMatchObject({ staged: 2, working: 1 });
+    expect(run(base, 'git reset --soft HEAD~1').state).toMatchObject({ staged: 3, working: 1 });
+    expect(run(base, 'git reset --hard').state).toMatchObject({ staged: 0, working: 0 });
+    expect(run(base, 'git reset --hard HEAD~1').state).toMatchObject({ staged: 0, working: 0 });
+  });
+
   it('labels risk: reset --hard loses work, rebase rewrites, revert is safe', () => {
     const base = play(emptyState(), 'edit', 'git add .', 'git commit -m a', 'edit', 'git add .', 'git commit -m b', 'edit').state;
     const hard = run(base, 'git reset --hard HEAD~1');
