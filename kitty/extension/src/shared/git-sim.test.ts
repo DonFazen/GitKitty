@@ -14,6 +14,50 @@ const play = (s: SimState, ...lines: string[]) => {
 };
 
 describe('git simulator', () => {
+  it('rejects invalid push targets without updating origin or the last seen tips', () => {
+    const s = scenarioById('undo-commit')!.setup();
+    for (const target of ['origin nonexistent', '--force upstream main', 'origin missing --force-with-lease',
+      'origin main extra', 'origin constructor', '--delete origin main']) {
+      const result = run(s, 'git push ' + target);
+      expect(result.error, target).toBe(true);
+      expect(result.state).toEqual(s);
+    }
+  });
+
+  it('pushes the named local tip even when another branch is checked out', () => {
+    const s = play(scenarioById('undo-commit')!.setup(), 'git branch topic HEAD~1').state;
+    const pushed = run(s, 'git push origin topic');
+    expect(pushed.state.remote).toEqual({ ...s.remote, topic: 'c2' });
+    expect(pushed.state.seen).toEqual({ ...s.seen, topic: 'c2' });
+    expect(pushed.state.head).toEqual(s.head);
+    expect(run(pushed.state, 'git push').state.remote.main).toBe('c3');
+  });
+
+  it('lists stashes newest first without saving pending edits or consuming entries', () => {
+    const start = play(emptyState(), 'edit').state;
+    const empty = run(start, 'git stash list');
+    expect(empty.output).toContain('No stash');
+    expect(empty.state).toEqual(start);
+    const s = play(start, 'git stash', 'edit', 'git add .', 'git stash push', 'edit', 'git add .', 'edit').state;
+    const listed = run(s, 'git stash list');
+    expect(listed.output.split('\n')).toEqual(['stash@{0}: 1 staged, 0 unstaged', 'stash@{1}: 0 staged, 1 unstaged']);
+    expect(listed.state).toEqual(s);
+    for (const sub of ['unknown', 'pop stash@{1}', 'list --unknown']) {
+      expect(run(s, 'git stash ' + sub)).toMatchObject({ error: true, state: s });
+    }
+    expect(run(listed.state, 'git stash pop').state.stash).toEqual(s.stash.slice(1));
+  });
+
+  it('requires staged work after moving main back in the undo exercise', () => {
+    const sc = scenarioById('undo-commit')!;
+    const solved = (...commands: string[]) => sc.done(play(sc.setup(), ...commands).state);
+    expect(solved('git reset --mixed HEAD~1')).toBe(false);
+    expect(solved('git reset --hard HEAD~1', 'edit')).toBe(false);
+    expect(solved('edit', 'git add .')).toBe(false);
+    expect(solved('git reset --soft HEAD~1')).toBe(true);
+    expect(solved('git reset --mixed HEAD~1', 'git add .')).toBe(true);
+  });
+
   it('commits, branches and resolves refs', () => {
     const r = play(emptyState(), 'edit', 'git add .', 'git commit -m "first"', 'edit', 'git add .', 'git commit -m "second"');
     expect(r.state.branches.main).toBe('c2');

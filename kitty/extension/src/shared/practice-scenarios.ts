@@ -49,7 +49,7 @@ export const SCENARIOS: Scenario[] = [
       moveHead(s, id, 'commit: WIP: half-done search');
       return s;
     },
-    done: (s) => s.branches.main === 'c2' && s.staged + s.working > 0,
+    done: (s) => s.branches.main === 'c2' && s.staged > 0,
   },
   {
     id: 'recover-reset',
