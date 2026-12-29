@@ -176,6 +176,51 @@ describe('branch start points', () => {
   });
 });
 
+describe('detaching HEAD', () => {
+  const start = () => play(scenarioById('undo-commit')!.setup(), 'git branch feature HEAD~1').state;
+
+  it.each(['git switch --detach main', 'git checkout --detach main', 'git switch -d main', 'git checkout -d main',
+    'git switch main --detach', 'git switch --detach'])('%s keeps new commits off main', (line) => {
+    const s = start();
+    const tip = s.branches.main;
+    const detached = run(s, line);
+    expect(detached.error).toBeFalsy();
+    expect(detached.state.head).toEqual({ detached: tip });
+    expect(run(detached.state, 'git status').output).toContain(`On detached HEAD at ${tip}`);
+
+    const committed = play(detached.state, 'edit', 'git add .', 'git commit -m "Try something"').state;
+    const id = resolve(committed, 'HEAD')!;
+    expect(id).not.toBe(tip);
+    expect(committed.commits[id]?.parents).toEqual([tip]);
+    expect(committed.head).toEqual({ detached: id });
+    expect(committed.branches).toEqual(s.branches);
+
+    const back = play(committed, 'git switch main').state;
+    expect(back.head).toEqual({ branch: 'main' });
+    expect(resolve(back, 'HEAD')).toBe(tip);
+  });
+
+  it('detaches at the tip of a branch that is not checked out', () => {
+    const s = start();
+    expect(run(s, 'git switch --detach feature').state.head).toEqual({ detached: s.branches.feature });
+  });
+
+  it.each(['git switch --detach missing', 'git checkout --detach missing', 'git switch --detach constructor',
+    'git switch missing', 'git switch constructor'])('%s fails without changing the state', (line) => {
+    const s = start();
+    const r = run(s, line);
+    expect(r.error).toBe(true);
+    expect(r.state).toEqual(s);
+  });
+
+  it('still switches branches without --detach, and refuses a bare commit', () => {
+    const s = start();
+    expect(run(s, 'git switch feature').state.head).toEqual({ branch: 'feature' });
+    expect(run(s, 'git checkout feature').state.head).toEqual({ branch: 'feature' });
+    expect(run(s, `git switch ${s.branches.main}`).output).toContain('a branch is expected');
+  });
+});
+
 describe('git branch delete', () => {
   const commit = ['edit', 'git add .', 'git commit -m x'];
   const diverged = () => play(emptyState(), ...commit, 'git switch -c feature', ...commit, 'git switch main', ...commit).state;

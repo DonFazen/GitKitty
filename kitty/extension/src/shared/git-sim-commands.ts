@@ -208,15 +208,16 @@ export function run(prev: SimState, line: string): RunResult {
         if (flags.length > 1) return fail(s, 'error: expected one branch creation option.');
         return createBranch(s, args, true);
       }
-      const name = args[0] ?? '';
-      if (s.branches[name]) {
+      const detach = flags.includes('--detach') || flags.includes('-d');
+      const name = args[0] ?? (detach ? 'HEAD' : '');
+      if (!detach && Object.hasOwn(s.branches, name)) {
         s.head = { branch: name };
         s.reflog.unshift({ id: s.branches[name] as string, action: `checkout: moving to ${name}` });
         return { state: s, output: `Switched to branch '${name}'`, risk: 'safe' };
       }
       const id = resolve(s, name);
-      if (!id) return fail(s, `error: pathspec '${name}' did not match any branch or commit.`);
-      if (cmd === 'switch' && !flags.includes('--detach')) return fail(s, `fatal: a branch is expected, got commit '${name}' (use git switch --detach ${name} or git checkout ${name})`);
+      if (!id || !Object.hasOwn(s.commits, id)) return fail(s, `error: pathspec '${name}' did not match any branch or commit.`);
+      if (cmd === 'switch' && !detach) return fail(s, `fatal: a branch is expected, got commit '${name}' (use git switch --detach ${name} or git checkout ${name})`);
       s.head = { detached: id };
       s.reflog.unshift({ id, action: `checkout: moving to ${name}` });
       return { state: s, output: `You are in 'detached HEAD' state at ${id}. Commits made here belong to no branch: create one with git switch -c <name>.`, risk: 'safe' };
