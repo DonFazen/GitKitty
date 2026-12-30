@@ -67,7 +67,7 @@ Open **Actions → Repository tour → Run workflow**. Copy the Markdown badge f
 
 The Action sends the repository owner and name to GitKitty's [hosted service](https://kitty-server.vercel.app/privacy), which reads public files to generate the tour. It needs no checkout, token or API key. Private and internal repositories are unsupported. The hosted cache can expire, so keep the schedule enabled and rerun if the page becomes unavailable.
 
-Set `generate-tour: 'false'` to check an existing page without requesting generation. Both modes verify the public page before returning `steps.kitty.outputs.tour-url` and `steps.kitty.outputs.badge`. A missing page or incomplete generation fails the step.
+Set `generate-tour: 'false'` to check an existing page without requesting generation. Both modes verify the public page before returning `steps.kitty.outputs.tour-url` and `steps.kitty.outputs.badge`. A missing page or incomplete generation fails the step. The run summary then gives the reason and the next step.
 
 The run summary links to the files as they appear in the tour. Use `steps.kitty.outputs.tour-sha` to get that commit in another step. It can be older than the current branch tip when GitKitty reuses a tour.
 
