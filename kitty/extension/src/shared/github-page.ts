@@ -53,6 +53,9 @@ export function stepUrl(ref: RepoRef, sha: string, path: string): string {
   return `https://github.com/${ref.owner}/${ref.repo}/blob/${sha}/${path.split('/').map(encodeURIComponent).join('/')}`;
 }
 
+/** GitHub's page of everything that changed between two commits. */
+export const compareUrl = (ref: RepoRef, from: string, to: string): string => `https://github.com/${ref.owner}/${ref.repo}/compare/${from}...${to}`;
+
 /** The number in /<owner>/<repo>/issues/<n> or /pull/<n> URLs, else null. */
 function numberAt(href: string, section: 'issues' | 'pull'): number | null {
   if (!repoFromUrl(href)) return null;

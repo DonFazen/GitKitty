@@ -70,7 +70,7 @@ async function runTour(req: TourPortRequest, send: (e: TourPortEvent) => void, s
       const e = JSON.parse(ev.data) as { code: string; message: string };
       // keep the steps that already arrived, just stop waiting for more
       const cur = await loadTour();
-      if (cur?.streaming) await chrome.storage.session.set({ [TOUR_STATE_KEY]: { ...cur, streaming: false } });
+      if (cur?.streaming) await chrome.storage.session.set({ [TOUR_STATE_KEY]: { ...cur, streaming: false, unfinished: true } });
       return send({ type: 'error', code: e.code, message: e.message });
     }
   }

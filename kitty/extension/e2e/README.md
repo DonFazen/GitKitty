@@ -12,10 +12,10 @@ npm run e2e -w extension -- all  # or a single suite, e.g. tour
 
 | Suite | What it checks |
 |---|---|
-| `cat` | The cat renders on github.com and survives GitHub's in-page navigation. |
+| `cat` | The cat renders on github.com and survives GitHub's in-page navigation. A saved tour is offered again, or shown as out of date. |
 | `drag` | The cat follows the pointer while dragged, lands where it's dropped, and stays there after a reload. |
 | `onboarding` | The welcome tab opens on install, asks for no server URL, and the connection test passes. |
-| `tour` | A tour from the cat menu: Next/Back across files, the browser back button, leaving and resuming. `--repo owner/name` |
+| `tour` | A tour from the cat menu: Next/Back across files, the browser back button, leaving and resuming, and a fresh tour that replaces an outdated saved one. `--repo owner/name` |
 | `narration` | "Play tour" reads the steps (with a fake voice), the GitHub tab follows, and pause and speed work. |
 | `tour-quiz` | "Check what you learned" under a finished tour: three questions, the score and a link back to a missed step. |
 | `tour-ask` | "Ask" on a tour step opens the chat pointed at that step. |

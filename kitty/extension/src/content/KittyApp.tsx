@@ -15,7 +15,8 @@ import type { BeginnerIssues, PreflightResult } from '../shared/contribute';
 import { CHAT_FOCUS_KEY, type ChatFocus } from '../shared/tour';
 import { GuideBubble, GuidesMenu } from './GuideBubble';
 import { CatMenu } from './CatMenu';
-import { escapeAction, shouldCloseOnEscape } from './escape';
+import { OutdatedTour } from './OutdatedTour';
+import { escapeAction, shouldCloseOnEscape, type BubbleState } from './escape';
 import { useGuide } from './useGuide';
 
 /** Re-find the file header after navigation (GitHub renders file views asynchronously) and track scroll/resize. */
@@ -42,8 +43,8 @@ export function KittyApp() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [tourHidden, setTourHidden] = useState(false);
   const [chatHint, setChatHint] = useState(false);
-  // contributor helpers: good first issues (repo pages) and PR pre-flight (PR pages)
-  const [panel, setPanel] = useState<'none' | 'issues' | 'preflight' | 'guides'>('none');
+  // contributor helpers: good first issues (repo pages) and PR pre-flight (PR pages); and a saved tour that is out of date
+  const [panel, setPanel] = useState<BubbleState['panel']>('none');
   const g = useGuide(t.href);
   const [lastIssue, setLastIssue] = useState<number | undefined>(undefined);
   const issuesApi = useApi<BeginnerIssues>('/issues');
@@ -52,6 +53,8 @@ export function KittyApp() {
   const prNo = pullNumberFromUrl(t.href);
   const ciRun = actionsRunFromUrl(t.href);
   useEffect(() => setPanel((p) => (p === 'preflight' ? 'none' : p)), [prNo]);
+  const hasOutdated = Boolean(t.outdated);
+  useEffect(() => setPanel((p) => (p === 'saved-tour' && !hasOutdated ? 'none' : p)), [hasOutdated]);
   useEffect(() => setTourHidden(false), [t.tour?.sha, t.tour?.currentIndex]);
   const startTour = (issue?: number, pr?: number): void => {
     setMenuOpen(false);
@@ -193,6 +196,16 @@ export function KittyApp() {
     bubble = <IssuesView state={issuesApi.state} repo={`${t.repo.owner}/${t.repo.repo}`} onFix={(n) => startTour(n)} onClose={() => setPanel('none')} />;
   } else if (panel === 'preflight') {
     bubble = <PreflightView state={preflightApi.state} onClose={() => setPanel('none')} onHint={() => setChatHint(true)} {...(t.repo ? { target: t.repo } : {})} />;
+  } else if (panel === 'saved-tour' && t.outdated) {
+    bubble = (
+      <OutdatedTour
+        tour={t.outdated.tour}
+        change={t.outdated.change}
+        onFresh={() => startTour()}
+        onResume={() => { setPanel('none'); void t.resume(); }}
+        onClose={() => setPanel('none')}
+      />
+    );
   } else if (menuOpen) {
     const close = (): void => setMenuOpen(false);
     const resumeTour = tourHidden && t.tour && t.onTourRepo ? t.tour : t.resumable;
@@ -204,6 +217,7 @@ export function KittyApp() {
         ciRun={Boolean(ciRun)}
         chatHint={chatHint}
         resume={resumeTour ? { step: resumeTour.currentIndex + 1, total: resumeTour.steps.length } : null}
+        outdated={hasOutdated}
         act={{
           onCi: () => { close(); if (t.repo && ciRun) requestCiExplain({ owner: t.repo.owner, repo: t.repo.repo, ...ciRun }); },
           onFixIssue: () => issueNo && startTour(issueNo),
@@ -219,6 +233,7 @@ export function KittyApp() {
               void t.resume();
             }
           },
+          onOutdated: () => { close(); setPanel('saved-tour'); },
           onFindIssues: () => { close(); setPanel('issues'); if (t.repo) issuesApi.run({ owner: t.repo.owner, repo: t.repo.repo }); },
           onGuides: () => { close(); setPanel('guides'); },
           onAsk: () => void chrome.runtime.sendMessage({ type: 'open-chat' }).then((r: { ok?: boolean } | undefined) => (r?.ok ? close() : setChatHint(true))),

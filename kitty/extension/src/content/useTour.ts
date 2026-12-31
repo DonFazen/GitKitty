@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { pathFromUrl, repoFromUrl, signedInLogin, stepUrl } from '../shared/github-page';
 import { errorText, TOUR_PORT, type TourPortEvent } from '../shared/messages';
-import { canResume, currentSha, dropSavedTour, loadSavedTour, saveTourForLater } from '../shared/saved-tours';
+import { changeSince, currentSha, dropSavedTour, loadSavedTour, saveTourForLater, type TourChange } from '../shared/saved-tours';
 import { syncToPath, TOUR_STATE_KEY, withIndex, type TourState } from '../shared/tour';
 
 export type Phase = { kind: 'idle' } | { kind: 'loading'; message: string } | { kind: 'error'; message: string };
@@ -60,8 +60,9 @@ export function useTour() {
   }, [tour]);
 
   const repo = repoFromUrl(href);
-  // a tour saved in an earlier session for this repo, offered as "Resume tour" while it matches the current commit
-  const [saved, setSaved] = useState<TourState | null>(null);
+  // a tour saved in an earlier session for this repo, with what the default branch did since then
+  const [saved, setSaved] = useState<{ tour: TourState; change: TourChange | null } | null>(null);
+  const [exits, setExits] = useState(0); // leaving a newer tour before it was complete offers the saved one again
   useEffect(() => {
     setSaved(null);
     if (!repo) return;
@@ -69,10 +70,10 @@ export function useTour() {
     void loadSavedTour(repo.owner, repo.repo).then(async (s) => {
       if (!s || !live) return;
       const sha = await currentSha(s.owner, s.repo, s.result.meta.defaultBranch);
-      if (live && canResume(s, sha)) setSaved(s);
+      if (live) setSaved({ tour: s, change: changeSince(s, sha) });
     });
     return () => { live = false; };
-  }, [repo?.owner, repo?.repo]);
+  }, [repo?.owner, repo?.repo, exits]);
   const onTourRepo = Boolean(tour && repo && repo.owner.toLowerCase() === tour.owner.toLowerCase() && repo.repo.toLowerCase() === tour.repo.toLowerCase());
   const currentPath = tour ? pathFromUrl(href, tour, tour.sha) : null;
   const atCurrentStep = Boolean(tour && currentPath === tour.steps[tour.currentIndex]?.path);
@@ -87,15 +88,16 @@ export function useTour() {
 
   const resume = useCallback(async () => {
     if (!saved) return;
-    await save(saved);
-    const step = saved.steps[saved.currentIndex];
-    if (step) location.assign(stepUrl(saved, saved.sha, step.path));
+    await save(saved.tour);
+    const step = saved.tour.steps[saved.tour.currentIndex];
+    if (step) location.assign(stepUrl(saved.tour, saved.tour.sha, step.path));
   }, [saved]);
 
   const exit = useCallback(async () => {
-    if (tour) await dropSavedTour(tour.owner, tour.repo);
+    if (tour) await dropSavedTour(tour);
     setSaved(null);
     await save(null);
+    setExits((n) => n + 1);
     setPhase({ kind: 'idle' });
   }, [tour]);
 
@@ -126,6 +128,8 @@ export function useTour() {
     port.postMessage({ type: 'start', owner: repo.owner, repo: repo.repo, ...(issue ? { issue } : {}), ...(pr ? { pr } : {}), ...(login ? { login } : {}) });
   }, [repo?.owner, repo?.repo]);
 
-  const resumable = saved && !onTourRepo ? saved : null;
-  return { href, repo, tour, phase, setPhase, onTourRepo, atCurrentStep, goTo, exit, start, resumable, resume };
+  const offered = onTourRepo ? null : saved;
+  const resumable = offered && !offered.change ? offered.tour : null;
+  const outdated = offered?.change ? { tour: offered.tour, change: offered.change } : null;
+  return { href, repo, tour, phase, setPhase, onTourRepo, atCurrentStep, goTo, exit, start, resumable, outdated, resume };
 }

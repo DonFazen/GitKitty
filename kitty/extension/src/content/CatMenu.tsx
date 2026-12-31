@@ -8,6 +8,7 @@ export interface MenuActions {
   onPrTour: () => void;
   onTour: () => void;
   onResume: () => void;
+  onOutdated: () => void;
   onFindIssues: () => void;
   onGuides: () => void;
   onAsk: () => void;
@@ -26,6 +27,8 @@ export interface MenuContext {
   ciRun: boolean;
   /** A hidden active tour or saved tour of this repo at the same commit, shown as Resume tour (step 4 of 9). */
   resume: { step: number; total: number } | null;
+  /** The saved tour of this repo is from an older commit: takes the place of Resume tour. */
+  outdated: boolean;
   act: MenuActions;
 }
 
@@ -34,11 +37,13 @@ interface Props extends MenuContext {
 }
 
 /** At most 3 context actions (plus the fixed "Ask Kitty" button = 4 max). */
-export function menuItems({ repo, issueNo, prNo, ciRun, resume, act }: MenuContext): MenuItem[] {
+export function menuItems({ repo, issueNo, prNo, ciRun, resume, outdated, act }: MenuContext): MenuItem[] {
   if (!repo) return [];
   const resumeItem: MenuItem[] = resume
     ? [{ id: 'resume-tour', label: `Resume tour (step ${resume.step} of ${resume.total})`, run: act.onResume }]
-    : [];
+    : outdated
+      ? [{ id: 'outdated-tour', label: 'Saved tour is out of date', run: act.onOutdated }]
+      : [];
   let pageItems: MenuItem[];
   if (ciRun) {
     pageItems = [
@@ -66,7 +71,7 @@ export function menuItems({ repo, issueNo, prNo, ciRun, resume, act }: MenuConte
   return [...resumeItem, ...pageItems].slice(0, 3);
 }
 
-export function CatMenu({ repo, issueNo, prNo, ciRun, chatHint, resume, act }: Props) {
+export function CatMenu({ repo, issueNo, prNo, ciRun, chatHint, resume, outdated, act }: Props) {
   const name = repo ? `${repo.owner}/${repo.repo}` : '';
   let intro: preact.ComponentChildren;
   if (repo && ciRun) {
@@ -80,7 +85,7 @@ export function CatMenu({ repo, issueNo, prNo, ciRun, chatHint, resume, act }: P
   } else {
     intro = <>Open a repository for a tour, or ask me anything about Git.</>;
   }
-  const items = menuItems({ repo, issueNo, prNo, ciRun, resume, act });
+  const items = menuItems({ repo, issueNo, prNo, ciRun, resume, outdated, act });
   return (
     <div class="bubble menu">
       <p>{intro}</p>

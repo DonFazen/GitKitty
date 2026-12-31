@@ -5,7 +5,7 @@ export type EscapeAction = 'guide' | 'panel' | 'error' | 'tour' | 'menu' | null;
 
 export interface BubbleState {
   guide: boolean;
-  panel: 'none' | 'issues' | 'preflight' | 'guides';
+  panel: 'none' | 'issues' | 'preflight' | 'guides' | 'saved-tour';
   hasRepo: boolean;
   phase: 'idle' | 'loading' | 'error';
   tourBubble: boolean;
@@ -19,7 +19,7 @@ export function escapeAction(s: BubbleState): EscapeAction {
   if (s.phase === 'loading') return null;
   if (s.phase === 'error') return 'error';
   if (s.tourBubble) return 'tour';
-  if ((s.panel === 'issues' && s.hasRepo) || s.panel === 'preflight') return 'panel';
+  if (((s.panel === 'issues' || s.panel === 'saved-tour') && s.hasRepo) || s.panel === 'preflight') return 'panel';
   if (s.menuOpen) return 'menu';
   return null;
 }

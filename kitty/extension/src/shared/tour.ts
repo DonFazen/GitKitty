@@ -54,6 +54,8 @@ export interface TourState {
   login?: string;
   /** The model is still writing: more steps (and the overview) are on the way. */
   streaming?: boolean;
+  /** The server failed partway: these are only the steps that arrived, and no more are coming. */
+  unfinished?: boolean;
   /** How many steps the server asked for (shown as "step 1 of ~7" while streaming). */
   expectedSteps?: number;
 }

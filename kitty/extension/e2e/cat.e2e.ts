@@ -125,6 +125,52 @@ export async function catE2E(): Promise<void> {
   await page.evaluate(() => document.getElementById('kitty-root')?.shadowRoot?.querySelector<HTMLButtonElement>('.cat')?.click());
   await page.waitForFunction(() => Boolean(document.getElementById('kitty-root')?.shadowRoot?.querySelector('[data-kitty="resume-tour"]')), null, { timeout: 10_000 });
   log('saved tour after session clear (issue): Resume tour offered');
+
+  // The repo has moved on since the tour was saved: the menu says so, and the bubble shows both commits and a compare link
+  const saved = '359ecf2cfb475d6bc792e927ff42fea954f1f08c';
+  const current = '23c8a4f6629c9b09e863473f36add5e6cede449e';
+  let github: { status: number; body: string } = { status: 200, body: current };
+  await page.route('https://api.github.com/repos/Krish6115/GitKitty/commits/**', (r) => r.fulfill({ ...github, headers: { 'access-control-allow-origin': '*' } }));
+  await sw.evaluate(async (sha) => {
+    const key = 'kitty:saved-tours';
+    const all = (await chrome.storage.local.get(key))[key] as Record<string, { state: { sha: string; currentIndex: number } }>;
+    const tour = all['krish6115/gitkitty']!;
+    tour.state.sha = sha;
+    tour.state.currentIndex = 1;
+    await chrome.storage.local.set({ [key]: all });
+  }, saved);
+  const kitty = page.locator('#kitty-root');
+  const openMenu = async (): Promise<void> => {
+    await page.goto('https://github.com/Krish6115/GitKitty', { waitUntil: 'domcontentloaded' });
+    await kitty.locator('button.cat').click();
+    await kitty.locator('[data-kitty="outdated-tour"], [data-kitty="resume-tour"]').waitFor({ timeout: 10_000 });
+  };
+  await openMenu();
+  await kitty.locator('[data-kitty="outdated-tour"]').click();
+  const outdated = kitty.locator('[data-kitty="outdated"]');
+  const text = (await outdated.innerText()).replace(/\s+/g, ' ');
+  const compare = await outdated.locator('[data-kitty="outdated-compare"]').getAttribute('href');
+  if (!text.includes('step 2 of 2') || !text.includes(saved.slice(0, 7)) || !text.includes(current.slice(0, 7))) throw new Error(`outdated tour: ${text}`);
+  if (compare !== `https://github.com/Krish6115/GitKitty/compare/${saved}...${current}`) throw new Error(`outdated tour compare link: ${compare}`);
+  await page.screenshot({ path: join(OUT_DIR, 'outdated-tour.png') });
+  await page.keyboard.press('Escape');
+  await outdated.waitFor({ state: 'detached', timeout: 2_000 });
+  log('outdated saved tour:', text);
+
+  // GitHub can't say which commit is current: nothing claims the tour is out of date
+  github = { status: 403, body: 'rate limit exceeded' };
+  await openMenu();
+  if (await kitty.locator('[data-kitty="outdated-tour"]').count()) throw new Error('unknown commit: the menu says the saved tour is out of date');
+  log('unknown commit: Resume tour offered');
+
+  // The saved tour can still be resumed, at its own commit
+  github = { status: 200, body: current };
+  await openMenu();
+  await kitty.locator('[data-kitty="outdated-tour"]').click();
+  await outdated.locator('[data-kitty="outdated-resume"]').click();
+  await page.waitForURL(`**/Krish6115/GitKitty/blob/${saved}/CONTRIBUTING.md`, { timeout: 15_000 });
+  await kitty.locator('[data-kitty="step"]').waitFor({ timeout: 10_000 });
+  log('outdated saved tour resumed at', saved.slice(0, 7));
   await sw.evaluate(() => chrome.storage.local.remove('kitty:saved-tours'));
 
   await ctx.close();
