@@ -22,6 +22,7 @@ describe('escapeAction', () => {
     expect(escapeAction({ ...base, menuOpen: true })).toBe('menu');
     expect(escapeAction({ ...base, panel: 'issues' })).toBe('panel');
     expect(escapeAction({ ...base, panel: 'guides' })).toBe('panel');
+    expect(escapeAction({ ...base, panel: 'saved-tour' })).toBe('panel');
     expect(escapeAction({ ...base, panel: 'preflight', hasRepo: false })).toBe('panel');
     expect(escapeAction({ ...base, phase: 'error' })).toBe('error');
     expect(escapeAction({ ...base, tourBubble: true })).toBe('tour');
@@ -32,6 +33,7 @@ describe('escapeAction', () => {
     expect(escapeAction({ ...base, guide: true, tourBubble: true, menuOpen: true })).toBe('guide');
     expect(escapeAction({ ...base, panel: 'guides', tourBubble: true })).toBe('panel');
     expect(escapeAction({ ...base, tourBubble: true, panel: 'issues', menuOpen: true })).toBe('tour');
+    expect(escapeAction({ ...base, tourBubble: true, panel: 'saved-tour' })).toBe('tour');
     expect(escapeAction({ ...base, panel: 'issues', menuOpen: true })).toBe('panel');
   });
 });

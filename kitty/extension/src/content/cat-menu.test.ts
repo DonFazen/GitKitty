@@ -8,6 +8,7 @@ const makeActions = (): MenuActions => ({
   onPrTour: vi.fn(),
   onTour: vi.fn(),
   onResume: vi.fn(),
+  onOutdated: vi.fn(),
   onFindIssues: vi.fn(),
   onGuides: vi.fn(),
   onAsk: vi.fn(),
@@ -22,6 +23,7 @@ const base = (act: MenuActions): MenuContext => ({
   prNo: null,
   ciRun: false,
   resume: null,
+  outdated: false,
   act,
 });
 
@@ -50,6 +52,17 @@ describe('menuItems', () => {
       expect(items[0]?.label).toBe('Resume tour (step 2 of 5)');
     }
     expect(menuItems({ ...base(act), repo: null, resume })).toEqual([]);
+  });
+
+  it('says a saved tour is out of date in the place of Resume tour', () => {
+    const act = makeActions();
+    const items = menuItems({ ...base(act), outdated: true });
+    expect(items.map((i) => i.id)).toEqual(['outdated-tour', 'start-tour', 'find-issues']);
+    items[0]?.run();
+    expect(act.onOutdated).toHaveBeenCalledTimes(1);
+    expect(menuItems({ ...base(act), prNo: 42, outdated: true }).map((i) => i.id)).toEqual(['outdated-tour', 'preflight', 'pr-tour']);
+    // a tour that can simply be resumed comes first
+    expect(menuItems({ ...base(act), resume, outdated: true })[0]?.id).toBe('resume-tour');
   });
 
   it('wires Resume tour to act.onResume', () => {

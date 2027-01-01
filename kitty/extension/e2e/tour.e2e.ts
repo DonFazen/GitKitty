@@ -1,5 +1,5 @@
 // Repo tour: start from the cat menu, Next/Next/Back across file pages, browser back button, leave and resume,
-// then resume again after a simulated browser restart (session storage cleared).
+// then resume again after a simulated browser restart (session storage cleared), and replace a saved tour that is out of date.
 import { join } from 'node:path';
 import { launch, log, OUT_DIR } from './launch.js';
 
@@ -74,5 +74,35 @@ export async function tourE2E(repo = 'Krish6115/GitKitty'): Promise<void> {
   const after = await stepInfo();
   if (!after.startsWith(before.replace(/\n/g, ' '))) throw new Error(`resumed at a different step: ${before} -> ${after}`);
   log('Resume after restart ->', after);
+
+  // the repo moved on since the tour was saved: a fresh tour replaces the saved one only once it is complete
+  const savedSha = (): Promise<string | undefined> => sw.evaluate(async (key) => {
+    const all = (await chrome.storage.local.get('kitty:saved-tours'))['kitty:saved-tours'] as Record<string, { state: { sha: string } }> | undefined;
+    return all?.[key]?.state.sha;
+  }, repo.toLowerCase());
+  const current = await savedSha();
+  const older = 'a'.repeat(40);
+  await sw.evaluate(async ([key, sha]) => {
+    await chrome.storage.session.clear();
+    const all = (await chrome.storage.local.get('kitty:saved-tours'))['kitty:saved-tours'] as Record<string, { state: { sha: string } }>;
+    all[key]!.state.sha = sha;
+    await chrome.storage.local.set({ 'kitty:saved-tours': all });
+  }, [repo.toLowerCase(), older] as const);
+  await page.goto(`https://github.com/${repo}`, { waitUntil: 'domcontentloaded' });
+  await page.locator('#kitty-root button.cat').click();
+  await page.locator('#kitty-root [data-kitty="outdated-tour"]').click({ timeout: 15_000 });
+  await page.locator('#kitty-root [data-kitty="outdated-fresh"]').click();
+  const streaming = (): Promise<boolean | undefined> => sw.evaluate(async () => {
+    const t = (await chrome.storage.session.get('kitty:tour'))['kitty:tour'] as { streaming?: boolean } | undefined;
+    return t && Boolean(t.streaming);
+  });
+  for (const until = Date.now() + 180_000; (await streaming()) !== false; await page.waitForTimeout(100)) {
+    const kept = await savedSha();
+    if (kept !== older && (await streaming()) !== false) throw new Error(`the saved tour was replaced (${kept}) before the fresh one was complete`);
+    if (Date.now() > until) throw new Error('the fresh tour did not finish');
+  }
+  await page.waitForTimeout(1000);
+  if ((await savedSha()) !== current) throw new Error(`the fresh tour was not saved: ${await savedSha()}`);
+  log('fresh tour: replaced the saved one when it was complete');
   await ctx.close();
 }
